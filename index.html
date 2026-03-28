@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SupaBridge - لوحة تحكم Supabase</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        :root {
+            --bg: #0a0f1a;
+            --card: #111827;
+            --input: #1a2332;
+            --fg: #e8edf5;
+            --muted: #6b7a90;
+            --accent: #00e89d;
+            --accent-dim: rgba(0,232,157,0.12);
+            --danger: #ff4d6a;
+            --danger-dim: rgba(255,77,106,0.12);
+            --warning: #ffb347;
+            --border: #1e2d40;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'IBM Plex Sans Arabic', sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            min-height: 100vh;
+        }
+        .bg-grid {
+            position: fixed; inset: 0; z-index: 0;
+            background-image:
+                linear-gradient(rgba(0,232,157,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,232,157,0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+            animation: gridMove 20s linear infinite;
+        }
+        @keyframes gridMove { to { transform: translate(60px, 60px); } }
+        .orb {
+            position: fixed; border-radius: 50%; filter: blur(120px); opacity: 0.12; pointer-events: none; z-index: 0;
+        }
+        .orb-1 { width:500px;height:500px;background:var(--accent);top:-150px;right:-100px;animation:f1 15s ease-in-out infinite; }
+        .orb-2 { width:400px;height:400px;background:#0066ff;bottom:-100px;left:-100px;animation:f2 18s ease-in-out infinite; }
+        @keyframes f1 { 50% { transform: translate(-80px,60px); } }
+        @keyframes f2 { 50% { transform: translate(60px,-80px); } }
+
+        .wrap { position:relative; z-index:1; max-width:1400px; margin:0 auto; padding:24px; }
+        .card {
+            background: var(--card); border:1px solid var(--border); border-radius:16px; padding:24px;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        .card:hover { border-color: rgba(0,232,157,0.3); box-shadow: 0 0 30px rgba(0,232,157,0.04); }
+
+        .inp {
+            width:100%; padding:12px 16px; background:var(--input); border:1px solid var(--border);
+            border-radius:10px; color:var(--fg); font-family:'IBM Plex Sans Arabic',monospace;
+            font-size:14px; outline:none; transition: border-color 0.3s, box-shadow 0.3s;
+            direction:ltr; text-align:left;
+        }
+        .inp:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-dim); }
+        .inp::placeholder { color:var(--muted); }
+
+        .btn {
+            padding:10px 20px; border-radius:10px; font-family:'IBM Plex Sans Arabic',sans-serif;
+            font-weight:600; font-size:14px; border:none; cursor:pointer; transition:all 0.25s;
+            display:inline-flex; align-items:center; gap:8px;
+        }
+        .btn-p { background:var(--accent); color:var(--bg); }
+        .btn-p:hover { box-shadow:0 0 20px rgba(0,232,157,0.4); transform:translateY(-1px); }
+        .btn-s { background:var(--input); color:var(--fg); border:1px solid var(--border); }
+        .btn-s:hover { border-color:var(--accent); color:var(--accent); }
+        .btn-d { background:var(--danger-dim); color:var(--danger); }
+        .btn-d:hover { background:var(--danger); color:#fff; }
+        .btn-sm { padding:6px 12px; font-size:12px; border-radius:8px; }
+
+        .tabs { display:flex; gap:4px; background:var(--input); border-radius:12px; padding:4px; border:1px solid var(--border); flex-wrap:wrap; }
+        .tab {
+            padding:10px 18px; border-radius:9px; font-weight:500; font-size:13px; color:var(--muted);
+            cursor:pointer; border:none; background:transparent; font-family:inherit; transition:all 0.25s;
+        }
+        .tab:hover { color:var(--fg); }
+        .tab.on { background:var(--accent); color:var(--bg); font-weight:600; }
+
+        .tbl { width:100%; border-collapse:separate; border-spacing:0; font-size:13px; }
+        .tbl thead th {
+            padding:12px 14px; background:var(--input); color:var(--accent); font-weight:600;
+            text-align:right; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:2; white-space:nowrap;
+        }
+        .tbl tbody td {
+            padding:10px 14px; border-bottom:1px solid var(--border); color:var(--fg);
+            max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+            direction:ltr; text-align:left;
+        }
+        .tbl tbody tr:hover { background:rgba(0,232,157,0.04); }
+        .tbl-wrap { overflow:auto; max-height:480px; border-radius:12px; border:1px solid var(--border); }
+
+        .sql-box {
+            width:100%; min-height:130px; padding:16px; background:var(--input); border:1px solid var(--border);
+            border-radius:12px; color:var(--accent); font-family:'Courier New',monospace; font-size:14px;
+            outline:none; resize:vertical; direction:ltr; text-align:left; line-height:1.6;
+        }
+        .sql-box:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-dim); }
+
+        .json-box {
+            background:var(--input); border:1px solid var(--border); border-radius:12px; padding:16px;
+            font-family:'Courier New',monospace; font-size:12px; max-height:400px; overflow:auto;
+            direction:ltr; text-align:left; white-space:pre-wrap; word-break:break-all; line-height:1.7;
+        }
+        .jk { color:var(--accent); } .js { color:var(--warning); } .jn { color:#66aaff; } .jb { color:#ff79c6; } .jl { color:var(--muted); }
+
+        .toasts { position:fixed; top:24px; left:50%; transform:translateX(-50%); z-index:9999; display:flex; flex-direction:column; gap:8px; }
+        .toast {
+            padding:12px 24px; border-radius:10px; font-size:14px; font-weight:500;
+            display:flex; align-items:center; gap:10px; white-space:nowrap;
+            animation: tIn 0.4s ease, tOut 0.4s ease 3s forwards;
+        }
+        .t-ok { background:rgba(0,232,157,0.15); color:var(--accent); border:1px solid rgba(0,232,157,0.3); }
+        .t-err { background:rgba(255,77,106,0.15); color:var(--danger); border:1px solid rgba(255,77,106,0.3); }
+        .t-info { background:rgba(0,102,255,0.15); color:#66aaff; border:1px solid rgba(0,102,255,0.3); }
+        @keyframes tIn { from { opacity:0; transform:translateY(-20px); } to { opacity:1; transform:translateY(0); } }
+        @keyframes tOut { to { opacity:0; transform:translateY(-10px); } }
+
+        .dot { width:8px;height:8px;border-radius:50%;display:inline-block; }
+        .dot-on { background:var(--accent); box-shadow:0 0 8px var(--accent); }
+        .dot-off { background:var(--danger); box-shadow:0 0 8px var(--danger); }
+
+        .modal-bg {
+            position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(8px); z-index:100;
+            display:flex; align-items:center; justify-content:center; opacity:0; pointer-events:none; transition:opacity 0.3s;
+        }
+        .modal-bg.show { opacity:1; pointer-events:all; }
+        .modal-box {
+            background:var(--card); border:1px solid var(--border); border-radius:16px; padding:32px;
+            max-width:520px; width:90%; transform:scale(0.9); transition:transform 0.3s;
+        }
+        .modal-bg.show .modal-box { transform:scale(1); }
+
+        .hide { display:none; }
+        .logo {
+            font-size:28px; font-weight:700;
+            background:linear-gradient(135deg,var(--accent),#00a8ff);
+            -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+        }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+        .ld-pulse { animation:pulse 1.2s ease-in-out infinite; }
+
+        ::-webkit-scrollbar { width:6px; height:6px; }
+        ::-webkit-scrollbar-track { background:transparent; }
+        ::-webkit-scrollbar-thumb { background:var(--border); border-radius:10px; }
+
+        @media(max-width:768px) {
+            .wrap { padding:12px; }
+            .card { padding:16px; }
+            .tab { flex:1; text-align:center; min-width:70px; padding:8px 6px; font-size:11px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="toasts" id="toasts"></div>
+
+    <!-- مودال -->
+    <div class="modal-bg" id="modal">
+        <div class="modal-box">
+            <h3 id="modalTitle" style="font-size:18px;font-weight:700;margin-bottom:20px;"></h3>
+            <div id="modalFields" style="display:flex;flex-direction:column;gap:12px;"></div>
+            <div style="display:flex;gap:10px;margin-top:24px;">
+                <button class="btn btn-p" onclick="saveRow()"><i class="fas fa-check"></i> حفظ</button>
+                <button class="btn btn-s" onclick="closeModal()">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="wrap">
+        <!-- هيدر -->
+        <header style="display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;flex-wrap:wrap;gap:16px;">
+            <div style="display:flex;align-items:center;gap:14px;">
+                <div style="width:44px;height:44px;border-radius:12px;background:var(--accent-dim);display:flex;align-items:center;justify-content:center;">
+                    <i class="fas fa-database" style="color:var(--accent);font-size:18px;"></i>
+                </div>
+                <div>
+                    <div class="logo">SupaBridge</div>
+                    <div style="font-size:12px;color:var(--muted);">لوحة تحكم Supabase من المتصفح</div>
+                </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+                <span class="dot dot-off" id="dot"></span>
+                <span style="font-size:13px;color:var(--muted);" id="stxt">غير متصل</span>
+            </div>
+        </header>
+
+        <!-- اتصال -->
+        <section class="card" style="margin-bottom:24px;" id="connCard">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;">
+                <i class="fas fa-plug" style="color:var(--accent);"></i>
+                <h2 style="font-size:18px;font-weight:700;">الاتصال بقاعدة البيانات</h2>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+                <div>
+                    <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:500;">Project URL</label>
+                    <input class="inp" id="sUrl" placeholder="https://xxxxx.supabase.co">
+                </div>
+                <div>
+                    <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:500;">Anon / Public Key</label>
+                    <input class="inp" id="sKey" type="password" placeholder="eyJhbGciOiJIUzI1NiIs...">
+                </div>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                <button class="btn btn-p" id="connBtn" onclick="connect()"><i class="fas fa-bolt"></i> اتصال</button>
+                <button class="btn btn-s" onclick="disconnect()"><i class="fas fa-power-off"></i> قطع</button>
+                <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;margin-right:auto;">
+                    <input type="checkbox" id="showK" onchange="document.getElementById('sKey').type=this.checked?'text':'password'" style="accent-color:var(--accent);">
+                    إظهار المفتاح
+                </label>
+            </div>
+        </section>
+
+        <!-- المحتوى -->
+        <div id="main" class="hide">
+            <!-- إحصائيات -->
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:24px;">
+                <div class="card" style="padding:16px;">
+                    <div style="font-size:11px;color:var(--muted);font-weight:500;margin-bottom:4px;">الجداول</div>
+                    <div style="font-size:26px;font-weight:700;color:var(--accent);" id="nTables">0</div>
+                </div>
+                <div class="card" style="padding:16px;">
+                    <div style="font-size:11px;color:var(--muted);font-weight:500;margin-bottom:4px;">صفوف الجدول الحالي</div>
+                    <div style="font-size:26px;font-weight:700;color:#66aaff;" id="nRows">0</div>
+                </div>
+                <div class="card" style="padding:16px;">
+                    <div style="font-size:11px;color:var(--muted);font-weight:500;margin-bottom:4px;">الأعمدة</div>
+                    <div style="font-size:26px;font-weight:700;color:var(--warning);" id="nCols">0</div>
+                </div>
+                <div class="card" style="padding:16px;">
+                    <div style="font-size:11px;color:var(--muted);font-weight:500;margin-bottom:4px;">الاستعلامات</div>
+                    <div style="font-size:26px;font-weight:700;color:#ff79c6;" id="nQueries">0</div>
+                </div>
+            </div>
+
+            <!-- تبويبات -->
+            <div class="tabs" style="margin-bottom:20px;">
+                <button class="tab on" onclick="switchTab('browser',this)"><i class="fas fa-table"></i> تصفح الجداول</button>
+                <button class="tab" onclick="switchTab('sql',this)"><i class="fas fa-code"></i> استعلام SQL</button>
+                <button class="tab" onclick="switchTab('auth',this)"><i class="fas fa-user-shield"></i> المصادقة</button>
+            </div>
+
+            <!-- تبويب: تصفح -->
+            <div id="tab-browser">
+                <div class="card" style="margin-bottom:16px;">
+                    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+                        <div style="flex:1;min-width:200px;">
+                            <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:6px;">اختر جدول</label>
+                            <select class="inp" id="tableSelect" onchange="loadTableData()">
+                                <option value="">-- اختر جدول --</option>
+                            </select>
+                        </div>
+                        <div style="flex:1;min-width:200px;">
+                            <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:6px;">فلتر (where)</label>
+                            <input class="inp" id="filterInp" placeholder="column = value">
+                        </div>
+                        <div style="flex:0.5;min-width:100px;">
+                            <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:6px;">حد الصفوف</label>
+                            <input class="inp" id="limitInp" type="number" value="100" min="1" max="1000">
+                        </div>
+                        <div style="display:flex;gap:8px;align-items:flex-end;padding-bottom:2px;">
+                            <button class="btn btn-p btn-sm" onclick="loadTableData()"><i class="fas fa-search"></i></button>
+                            <button class="btn btn-s btn-sm" onclick="openAddModal()"><i class="fas fa-plus"></i> إضافة</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div id="tableArea" style="color:var(--muted);text-align:center;padding:40px;">
+                        <i class="fas fa-arrow-up" style="font-size:24px;margin-bottom:10px;display:block;"></i>
+                        اختر جدول لعرض بياناته
+                    </div>
+                </div>
+            </div>
+
+            <!-- تبويب: SQL -->
+            <div id="tab-sql" class="hide">
+                <div class="card">
+                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+                        <i class="fas fa-terminal" style="color:var(--accent);"></i>
+                        <span style="font-weight:600;">محرر SQL</span>
+                        <span style="font-size:11px;color:var(--muted);">يُنفذ عبر RPC أو كاستعلام مباشر</span>
+                    </div>
+                    <textarea class="sql-box" id="sqlInp" placeholder="SELECT * FROM your_table LIMIT 10;"></textarea>
+                    <div style="display:flex;gap:10px;margin-top:14px;">
+                        <button class="btn btn-p" onclick="runSQL()"><i class="fas fa-play"></i> تنفيذ</button>
+                        <button class="btn btn-s" onclick="document.getElementById('sqlInp').value=''"><i class="fas fa-eraser"></i> مسح</button>
+                    </div>
+                    <div style="margin-top:18px;">
+                        <div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:8px;">النتيجة</div>
+                        <div class="json-box" id="sqlResult" style="color:var(--muted);">-- سيظهر هنا --</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- تبويب: مصادقة -->
+            <div id="tab-auth" class="hide">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+                    <div class="card">
+                        <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;">
+                            <i class="fas fa-sign-in-alt" style="color:var(--accent);"></i>
+                            <span style="font-weight:600;">تسجيل دخول</span>
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:12px;">
+                            <input class="inp" id="authEmail" placeholder="البريد الإلكتروني" type="email">
+                            <input class="inp" id="authPass" placeholder="كلمة المرور" type="password">
+                            <button class="btn btn-p" onclick="authSignIn()"><i class="fas fa-arrow-left"></i> دخول</button>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;">
+                            <i class="fas fa-user-plus" style="color:#66aaff;"></i>
+                            <span style="font-weight:600;">حساب جديد</span>
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:12px;">
+                            <input class="inp" id="regEmail" placeholder="البريد الإلكتروني" type="email">
+                            <input class="inp" id="regPass" placeholder="كلمة المرور" type="password">
+                            <button class="btn btn-p" style="background:#66aaff;" onclick="authSignUp()"><i class="fas fa-user-plus"></i> تسجيل</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" style="margin-top:16px;">
+                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+                        <i class="fas fa-user-circle" style="color:var(--warning);"></i>
+                        <span style="font-weight:600;">حالة المستخدم</span>
+                    </div>
+                    <div class="json-box" id="authResult" style="color:var(--muted);">-- لا يوجد مستخدم مسجل دخول --</div>
+                    <button class="btn btn-d btn-sm" style="margin-top:12px;" onclick="authSignOut()"><i class="fas fa-sign-out-alt"></i> تسجيل خروج</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* === متغيرات عامة === */
+        let supabase = null;
+        let currentTable = null;
+        let currentData = [];
+        let currentColumns = [];
+        let queryCount = 0;
+        let editMode = null; // null = إضافة, object = تعديل
+
+        /* === التوست === */
+        function toast(msg, type = 'ok') {
+            const c = document.getElementById('toasts');
+            const t = document.createElement('div');
+            const icons = { ok: 'fa-check-circle', err: 'fa-times-circle', info: 'fa-info-circle' };
+            t.className = `toast t-${type}`;
+            t.innerHTML = `<i class="fas ${icons[type] || icons.info}"></i> ${msg}`;
+            c.appendChild(t);
+            setTimeout(() => t.remove(), 3500);
+        }
+
+        /* === الاتصال === */
+        async function connect() {
+            const url = document.getElementById('sUrl').value.trim();
+            const key = document.getElementById('sKey').value.trim();
+            if (!url || !key) { toast('ادخل URL والمفتاح أولاً', 'err'); return; }
+
+            const btn = document.getElementById('connBtn');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الاتصال...';
+            btn.disabled = true;
+
+            try {
+                supabase = window.supabase.createClient(url, key);
+                // اختبار الاتصال بجلب الجداول
+                const { data, error } = await supabase.rpc('get_tables_list').catch(() => null);
+
+                if (error || !data) {
+                    // الطريقة البديلة: نحاول نستعلم عن information_schema
+                    const { data: tables, error: err2 } = await supabase
+                        .from('information_schema.tables')
+                        .select('table_name')
+                        .eq('table_schema', 'public')
+                        .limit(500);
+
+                    if (err2) {
+                        // نجرب طريقة ثالثة: نعرض رسالة ونفحص tables اللي يمكن الوصول لها
+                        toast('تم الاتصال! لكن ما نقدر نعرض قائمة الجداول تلقائياً - اكتب اسم الجدول يدوياً', 'info');
+                        supabase._connected = true;
+                        setConnected(true);
+                        addManualTableOption();
+                    } else {
+                        populateTables(tables.map(t => t.table_name));
+                        setConnected(true);
+                        toast('تم الاتصال بنجاح!');
+                    }
+                } else {
+                    populateTables(data);
+                    setConnected(true);
+                    toast('تم الاتصال بنجاح!');
+                }
+            } catch (e) {
+                toast('فشل الاتصال: ' + e.message, 'err');
+            } finally {
+                btn.innerHTML = '<i class="fas fa-bolt"></i> اتصال';
+                btn.disabled = false;
+            }
+        }
+
+        function addManualTableOption() {
+            const sel = document.getElementById('tableSelect');
+            sel.innerHTML = '<option value="__manual">-- أدخل اسم الجدول يدوياً --</option>';
+            sel.onchange = function() {
+                if (this.value === '__manual') {
+                    const name = prompt('اسم الجدول:');
+                    if (name) {
+                        currentTable = name.trim();
+                        loadTableData();
+                    }
+                    this.value = '';
+                } else {
+                    currentTable = this.value;
+                    loadTableData();
+                }
+            };
+        }
+
+        function setConnected(v) {
+            document.getElementById('dot').className = v ? 'dot dot-on' : 'dot dot-off';
+            document.getElementById('stxt').textContent = v ? 'متصل' : 'غير متصل';
+            document.getElementById('main').classList.toggle('hide', !v);
+        }
+
+        function disconnect() {
+            supabase = null;
+            currentTable = null;
+            currentData = [];
+            currentColumns = [];
+            queryCount = 0;
+            setConnected(false);
+            document.getElementById('tableSelect').innerHTML = '<option value="">-- اختر جدول --</option>';
+            document.getElementById('tableArea').innerHTML = '<div style="color:var(--muted);text-align:center;padding:40px;"><i class="fas fa-arrow-up" style="font-size:24px;margin-bottom:10px;display:block;"></i>اختر جدول لعرض بياناته</div>';
+            toast('تم قطع الاتصال', 'info');
+        }
+
+        function populateTables(names) {
+            const sel = document.getElementById('tableSelect');
+            sel.innerHTML = '<option value="">-- اختر جدول --</option>';
+            names.sort().forEach(n => {
+                const o = document.createElement('option');
+                o.value = n; o.textContent = n;
+                sel.appendChild(o);
+            });
+            sel.onchange = null;
+            document.getElementById('nTables').textContent = names.length;
+        }
+
+        function toggleKeyVisibility() {}
+
+        /* === تحميل بيانات الجدول === */
+        async function loadTableData() {
+            const sel = document.getElementById('tableSelect');
+            if (!supabase) return;
+
+            // لو اختار يدوياً
+            if (sel.value === '__manual') {
+                const name = prompt('اسم الجدول:');
+                if (!name) return;
+                currentTable = name.trim();
+            } else {
+                currentTable = sel.value;
+            }
+            if (!currentTable) return;
+
+            const area = document.getElementById('tableArea');
+            area.innerHTML = '<div style="text-align:center;padding:30px;color:var(--muted);" class="ld-pulse"><i class="fas fa-spinner fa-spin" style="font-size:24px;"></i><br><br>جاري تحميل البيانات...</div>';
+
+            try {
+                let query = supabase.from(currentTable).select('*');
+                const limit = parseInt(document.getElementById('limitInp').value) || 100;
+                query = query.limit(limit);
+
+                // فلتر بسيط
+                const filter = document.getElementById('filterInp').value.trim();
+                if (filter) {
+                    // محاولة تحليل الفلتر: "col = val" أو "col > val" إلخ
+                    const match = filter.match(/^(\w+)\s*(=|!=|>|<|>=|<=|like|ilike)\s*(.+)$/i);
+                    if (match) {
+                        const col = match[1];
+                        const op = match[2].toLowerCase();
+                        let val = match[3].trim().replace(/^['"]|['"]$/g, '');
+                        if (val === 'null') val = null;
+                        else if (!isNaN(val) && val !== '') val = Number(val);
+                        else if (val === 'true') val = true;
+                        else if (val === 'false') val = false;
+
+                        if (op === '=') query = query.eq(col, val);
+                        else if (op === '!=') query = query.neq(col, val);
+                        else if (op === '>') query = query.gt(col, val);
+                        else if (op === '<') query = query.lt(col, val);
+                        else if (op === '>=') query = query.gte(col, val);
+                        else if (op === '<=') query = query.lte(col, val);
+                        else if (op === 'like') query = query.like(col, val);
+                        else if (op === 'ilike') query = query.ilike(col, val);
+                    }
+                }
+
+                const { data, error, count } = await query;
+
+                if (error) throw error;
+
+                currentData = data || [];
+                currentColumns = currentData.length > 0 ? Object.keys(currentData[0]) : [];
+
+                queryCount++;
+                document.getElementById('nRows').textContent = currentData.length;
+                document.getElementById('nCols').textContent = currentColumns.length;
+                document.getElementById('nQueries').textContent = queryCount;
+
+                renderTable();
+            } catch (e) {
+                area.innerHTML = `<div style="text-align:center;padding:30px;color:var(--danger);"><i class="fas fa-exclamation-triangle" style="font-size:24px;margin-bottom:10px;display:block;"></i>${escHtml(e.message)}</div>`;
+                toast('خطأ: ' + e.message, 'err');
+            }
+        }
+
+        /* === رسم الجدول === */
+        function renderTable() {
+            const area = document.getElementById('tableArea');
+            if (currentData.length === 0) {
+                area.innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted);"><i class="fas fa-inbox" style="font-size:28px;margin-bottom:10px;display:block;"></i>الجدول فاضي</div>';
+                return;
+            }
+
+            let html = '<div class="tbl-wrap"><table class="tbl"><thead><tr>';
+            html += '<th>#</th>';
+            currentColumns.forEach(c => { html += `<th>${escHtml(c)}</th>`; });
+            html += '<th style="text-align:center;">إجراءات</th>';
+            html += '</tr></thead><tbody>';
+
+            currentData.forEach((row, i) => {
+                html += '<tr>';
+                html += `<td style="color:var(--muted);font-size:11px;">${i + 1}</td>`;
+                currentColumns.forEach(c => {
+                    let v = row[c];
+                    if (v === null || v === undefined) v = '<span style="color:var(--muted);font-style:italic;">NULL</span>';
+                    else if (typeof v === 'object') v = '<span style="color:#66aaff;">{...}</span>';
+                    else if (typeof v === 'boolean') v = `<span style="color:#ff79c6;">${v}</span>`;
+                    else v = escHtml(String(v));
+                    html += `<td>${v}</td>`;
+                });
+                html += `<td style="text-align:center;white-space:nowrap;">
+                    <button class="btn btn-s btn-sm" onclick='openEditModal(${JSON.stringify(row).replace(/'/g, "&#39;")})'><i class="fas fa-pen"></i></button>
+                    <button class="btn btn-d btn-sm" onclick='deleteRow(${JSON.stringify(row).replace(/'/g, "&#39;")})'><i class="fas fa-trash"></i></button>
+                </td>`;
+                html += '</tr>';
+            });
+
+            html += '</tbody></table></div>';
+            area.innerHTML = html;
+        }
+
+        /* === إضافة صف === */
+        function openAddModal() {
+            if (!currentTable) { toast('اختر جدول أولاً', 'err'); return; }
+            editMode = null;
+            document.getElementById('modalTitle').textContent = 'إضافة صف جديد في ' + currentTable;
+            const f = document.getElementById('modalFields');
+            f.innerHTML = '';
+            currentColumns.forEach(c => {
+                f.innerHTML += `<div>
+                    <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">${escHtml(c)}</label>
+                    <input class="inp" id="field_${c}" placeholder="${escHtml(c)}">
+                </div>`;
+            });
+            document.getElementById('modal').classList.add('show');
+        }
+
+        /* === تعديل صف === */
+        function openEditModal(row) {
+            editMode = row;
+            document.getElementById('modalTitle').textContent = 'تعديل صف في ' + currentTable;
+            const f = document.getElementById('modalFields');
+            f.innerHTML = '';
+            currentColumns.forEach(c => {
+                let v = row[c];
+                if (v === null) v = '';
+                else if (typeof v === 'object') v = JSON.stringify(v);
+                else v = String(v);
+                f.innerHTML += `<div>
+                    <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">${escHtml(c)}</label>
+                    <input class="inp" id="field_${c}" value="${escHtml(v)}">
+                </div>`;
+            });
+            document.getElementById('modal').classList.add('show');
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.remove('show');
+        }
+
+        /* === حفظ (إضافة/تعديل) === */
+        async function saveRow() {
+            if (!supabase || !currentTable) return;
+            const obj = {};
+            currentColumns.forEach(c => {
+                let v = document.getElementById('field_' + c).value.trim();
+                if (v === '') obj[c] = null;
+                else if (v === 'true') obj[c] = true;
+                else if (v === 'false') obj[c] = false;
+                else if (v === 'null') obj[c] = null;
+                else if (!isNaN(v) && v !== '') obj[c] = Number(v);
+                else if (v.startsWith('{') || v.startsWith('[')) { try { obj[c] = JSON.parse(v); } catch(e) { obj[c] = v; } }
+                else obj[c] = v;
+            });
+
+            try {
+                let res;
+                if (editMode) {
+                    // تعديل: نحتاج نعرف المفتاح الأساسي
+                    // نجرب نلاقي عمود id أو نفس القيم كشرط
+                    const pkCol = currentColumns.find(c => c.toLowerCase() === 'id');
+                    if (!pkCol) { toast('ما قدرت أتعرف على المفتاح الأساسي', 'err'); return; }
+                    const pkVal = editMode[pkCol];
+                    res = await supabase.from(currentTable).update(obj).eq(pkCol, pkVal).select();
+                } else {
+                    res = await supabase.from(currentTable).insert(obj).select();
+                }
+
+                if (res.error) throw res.error;
+
+                queryCount++;
+                document.getElementById('nQueries').textContent = queryCount;
+                toast(editMode ? 'تم التعديل بنجاح' : 'تمت الإضافة بنجاح');
+                closeModal();
+                loadTableData();
+            } catch (e) {
+                toast('خطأ: ' + e.message, 'err');
+            }
+        }
+
+        /* === حذف صف === */
+        async function deleteRow(row) {
+            if (!supabase || !currentTable) return;
+            if (!confirm('متأكد تبي تحذف هذا الصف؟')) return;
+
+            try {
+                const pkCol = currentColumns.find(c => c.toLowerCase() === 'id');
+                if (!pkCol) { toast('ما قدرت أتعرف على المفتاح الأساسي', 'err'); return; }
+                const { error } = await supabase.from(currentTable).delete().eq(pkCol, row[pkCol]);
+                if (error) throw error;
+
+                queryCount++;
+                document.getElementById('nQueries').textContent = queryCount;
+                toast('تم الحذف');
+                loadTableData();
+            } catch (e) {
+                toast('خطأ: ' + e.message, 'err');
+            }
+        }
+
+        /* === SQL === */
+        async function runSQL() {
+            if (!supabase) { toast('اتصل أولاً', 'err'); return; }
+            const sql = document.getElementById('sqlInp').value.trim();
+            if (!sql) { toast('اكتب استعلام', 'err'); return; }
+
+            const resEl = document.getElementById('sqlResult');
+            resEl.innerHTML = '<span class="ld-pulse">جاري التنفيذ...</span>';
+
+            try {
+                // نحاول ننفذ عبر RPC إذا فيه function
+                // أو نحلل الـ SELECT ونستخدم الـ API
+                const upper = sql.toUpperCase().trim();
+
+                if (upper.startsWith('SELECT')) {
+                    // نحلل اسم الجدول
+                    const match = sql.match(/FROM\s+(\w+)/i);
+                    if (!match) throw new Error('ما قدرت أتعرف على اسم الجدول');
+                    const tbl = match[1];
+
+                    let q = supabase.from(tbl).select('*');
+
+                    // نحاول نلتقط LIMIT
+                    const limitMatch = sql.match(/LIMIT\s+(\d+)/i);
+                    if (limitMatch) q = q.limit(parseInt(limitMatch[1]));
+
+                    // ORDER
+                    const orderMatch = sql.match(/ORDER\s+BY\s+(\w+)(\s+(ASC|DESC))?/i);
+                    if (orderMatch) {
+                        const asc = orderMatch[3] ? orderMatch[3].toUpperCase() === 'ASC' : true;
+                        q = q.order(orderMatch[1], { ascending: asc });
+                    }
+
+                    const { data, error } = await q;
+                    if (error) throw error;
+                    resEl.innerHTML = syntaxHighlight(JSON.stringify(data, null, 2));
+                    queryCount++;
+                    document.getElementById('nQueries').textContent = queryCount;
+                    toast('تم تنفيذ الاستعلام');
+                } else if (upper.startsWith('INSERT') || upper.startsWith('UPDATE') || upper.startsWith('DELETE')) {
+                    throw new Error('عمليات INSERT/UPDATE/DELETE استخدم واجهة التصفح لأن Supabase JS ما يدعم SQL خام من العميل');
+                } else {
+                    // نجرب RPC
+                    const fnMatch = sql.match(/(\w+)\s*\((.*)\)/s);
+                    if (fnMatch) {
+                        let args = {};
+                        const argsStr = fnMatch[2].trim();
+                        if (argsStr) {
+                            try { args = JSON.parse(argsStr); } catch(e) {
+                                throw new Error('حجج RPC لازم تكون JSON صحيح');
+                            }
+                        }
+                        const { data, error } = await supabase.rpc(fnMatch[1], args);
+                        if (error) throw error;
+                        resEl.innerHTML = syntaxHighlight(JSON.stringify(data, null, 2));
+                        queryCount++;
+                        document.getElementById('nQueries').textContent = queryCount;
+                        toast('تم تنفيذ RPC');
+                    } else {
+                        throw new Error('الاستعلام غير مدعوم. استخدم SELECT أو RPC');
+                    }
+                }
+            } catch (e) {
+                resEl.innerHTML = `<span style="color:var(--danger);">${escHtml(e.message)}</span>`;
+                toast('خطأ في الاستعلام', 'err');
+            }
+        }
+
+        /* === المصادقة === */
+        async function authSignIn() {
+            if (!supabase) { toast('اتصل أولاً', 'err'); return; }
+            const email = document.getElementById('authEmail').value.trim();
+            const pass = document.getElementById('authPass').value;
+            if (!email || !pass) { toast('ادخل البريد وكلمة المرور', 'err'); return; }
+
+            const { data, error } = await supabase.auth.signInWithPassword({ email, password: pass });
+            if (error) { toast(error.message, 'err'); return; }
+            document.getElementById('authResult').innerHTML = syntaxHighlight(JSON.stringify(data, null, 2));
+            toast('تم تسجيل الدخول!');
+        }
+
+        async function authSignUp() {
+            if (!supabase) { toast('اتصل أولاً', 'err'); return; }
+            const email = document.getElementById('regEmail').value.trim();
+            const pass = document.getElementById('regPass').value;
+            if (!email || !pass) { toast('ادخل البريد وكلمة المرور', 'err'); return; }
+
+            const { data, error } = await supabase.auth.signUp({ email, password: pass });
+            if (error) { toast(error.message, 'err'); return; }
+            document.getElementById('authResult').innerHTML = syntaxHighlight(JSON.stringify(data, null, 2));
+            toast('تم إنشاء الحساب! تحقق من بريدك', 'info');
+        }
+
+        async function authSignOut() {
+            if (!supabase) return;
+            await supabase.auth.signOut();
+            document.getElementById('authResult').innerHTML = '-- تم تسجيل الخروج --';
+            toast('تم تسجيل الخروج', 'info');
+        }
+
+        /* === تبويبات === */
+        function switchTab(name, el) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
+            el.classList.add('on');
+            ['browser', 'sql', 'auth'].forEach(n => {
+                document.getElementById('tab-' + n).classList.toggle('hide', n !== name);
+            });
+        }
+
+        /* === مساعدات === */
+        function escHtml(s) {
+            const d = document.createElement('div');
+            d.textContent = s;
+            return d.innerHTML;
+        }
+
+        function syntaxHighlight(json) {
+            json = escHtml(json);
+            return json.replace(/"([^"]+)"(?=\s*:)/g, '<span class="jk">"$1"</span>')
+                       .replace(/:\s*"([^"]*)"/g, ': <span class="js">"$1"</span>')
+                       .replace(/:\s*(\d+\.?\d*)/g, ': <span class="jn">$1</span>')
+                       .replace(/:\s*(true|false)/g, ': <span class="jb">$1</span>')
+                       .replace(/:\s*(null)/g, ': <span class="jl">$1</span>');
+        }
+
+        /* === إغلاق المودال بالضغط خارجه === */
+        document.getElementById('modal').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+
+        /* === لو ضغط Enter في حقل الفلتر === */
+        document.getElementById('filterInp').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') loadTableData();
+        });
+
+        /* === حفظ بيانات الاتصال في localStorage === */
+        window.addEventListener('load', function() {
+            const savedUrl = localStorage.getItem('sb_url');
+            const savedKey = localStorage.getItem('sb_key');
+            if (savedUrl) document.getElementById('sUrl').value = savedUrl;
+            if (savedKey) document.getElementById('sKey').value = savedKey;
+        });
+
+        // نحفظ عند كل ضغطة
+        document.getElementById('sUrl').addEventListener('input', function() {
+            localStorage.setItem('sb_url', this.value);
+        });
+        document.getElementById('sKey').addEventListener('input', function() {
+            localStorage.setItem('sb_key', this.value);
+        });
+    </script>
+</body>
+</html>
